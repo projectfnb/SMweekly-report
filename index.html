@@ -525,6 +525,21 @@ input[type=checkbox]{accent-color:var(--green)}
 
 <!-- TAB 5: SUBMIT -->
 <div class="step-content" id="tab-content-5">
+  <!-- [v4-53] Aktual SPK (Serah Terima ke Ops) -->
+  <div class="card" id="aktualspk-card">
+    <div class="card-title">🛠️ Aktual SPK (Serah Terima ke Ops)</div>
+    <div class="form-full">
+      <div class="fl">Tanggal Aktual SPK Selesai / Serah Terima ke Ops</div>
+      <div style="display:flex;gap:6px;align-items:center"><input type="date" id="aktualSpk" style="flex:1" onchange="validateAktualSpk();autoSave();_updateAoReminder()"/><button type="button" class="btn" style="width:auto;padding:8px 10px;font-size:11px;background:var(--surface2);border:1px solid var(--border);color:var(--muted)" onclick="clearAktualSpk()">✕ Kosongkan</button></div>
+      <div id="aspk-reminder" style="display:none;margin-top:8px;padding:9px 11px;border-radius:8px;background:#2a1500;border:1.5px solid var(--yellow);font-size:10px;color:#fde68a;line-height:1.6">🛠️ Pekerjaan sudah selesai / diserahterimakan ke Ops — isi <b>Tanggal Aktual SPK</b>. Tanggal ini dipakai otomatis di laporan Post Opening.</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:3px;font-family:var(--mono)">Isi saat pekerjaan SPK selesai &amp; diserahterimakan ke Ops. Tidak bisa tanggal yang belum terjadi.</div>
+      <div style="margin-top:12px">
+        <div class="fl">Why Delay SPK <span style="color:var(--muted);font-weight:400">(isi bila SPK selesai lewat dari tanggal SPK Selesai)</span></div>
+        <input type="text" id="whyDelaySpk" maxlength="200" placeholder="Contoh: material terlambat, izin mall, cuaca…" oninput="autoSave()" onchange="autoSave();_updateAoReminder()"/>
+        <div id="wd-hint" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:#2a1500;border:1.5px solid var(--yellow);font-size:10px;color:#fde68a;line-height:1.6"></div>
+      </div>
+    </div>
+  </div>
   <!-- Aktual Opening -->
   <div class="card">
     <div class="card-title" id="lbl-aktual-title">🏁 Aktual Opening (isi setelah semua fase selesai)</div>
@@ -564,7 +579,7 @@ input[type=checkbox]{accent-color:var(--green)}
     <button class="btn btn-submit" id="btn-submit-laporan" onclick="submitLaporan()">
       Submit Laporan ke Google Sheets
     </button>
-    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-52</div>
+    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-54</div>
     <div id="weekly-submit-status" style="display:none;margin-top:8px;padding:8px 10px;border-radius:7px;font-size:10px;font-family:var(--mono)"></div>
   </div>
   <!-- [v4-14] URL GAS di-hardcode, card Konfigurasi disembunyikan -->
@@ -930,6 +945,8 @@ function updateOpeningLabel(){
   if(lblAktual)      lblAktual.textContent     = isBAST ? 'Tanggal Aktual BAST' : 'Tanggal Aktual Opening';
   if(lblAktualTitle) lblAktualTitle.textContent= isBAST ? '🏁 Aktual BAST (isi setelah semua fase selesai)' : '🏁 Aktual Opening (isi setelah semua fase selesai)';
   if(lblCd)          lblCd.textContent         = isBAST ? 'Hari menuju BAST' : 'Hari menuju Opening';
+  var aspkCard = document.getElementById('aktualspk-card');   // [v4-53] Bongkaran Bare tidak masuk Post Opening
+  if(aspkCard) aspkCard.style.display = isBAST ? 'none' : '';
 }
 
 // ── PRORATE WEEK-1 ──
@@ -1065,6 +1082,8 @@ document.addEventListener('DOMContentLoaded', function(){
   // [v4-43] Kunci date-picker Aktual Opening di level UI juga — tidak bisa pilih tanggal depan
   var aoInp=document.getElementById('aktualOpening');
   if(aoInp) aoInp.max = _todayDateStr();
+  var aspkInp=document.getElementById('aktualSpk');   // [v4-53]
+  if(aspkInp) aspkInp.max = _todayDateStr();
 });
 function _todayDateStr(){
   var t=new Date();
@@ -1202,6 +1221,8 @@ function loadWeekData(data){
     // namaProject di-restore via hidden field; sync dropdown ditangani di blok namaSM di bawah
     ['spkStart','spkEnd','targetOpening','aktualOpening','periodeStart','periodeEnd'].forEach(function(k){if(data[k]) s(k,data[k]);});
     s('aktualOpening', data.aktualOpening||''); // [v4-44] kosong = kosong (tidak nyangkut)
+    s('aktualSpk', data.aktualSpk||'');          // [v4-53]
+    s('whyDelaySpk', data.whyDelaySpk||'');      // [v4-54]
     if(data.prevProgress!==undefined) prevProgress=data.prevProgress;
     if(data.overallPct!==undefined) currentOverallPct=data.overallPct;
     setTimeout(function(){ try{ _syncPrevProgressFromServer(); }catch(e){} }, 0); // [v4-47] baseline dari server menang atas draft lama
@@ -1633,6 +1654,8 @@ function _autoFillFromGAS(data){
   if(data.spkEnd)  { s('spkEnd',   data.spkEnd);   }
   // Target Opening
   if(data.targetOpening){ s('targetOpening', data.targetOpening); updateCountdown(); }
+  if(data.aktualSpk){ s('aktualSpk', data.aktualSpk); }   // [v4-53]
+  if(data.whyDelaySpk){ s('whyDelaySpk', data.whyDelaySpk); }   // [v4-54]
 
   // Toast konfirmasi
   _showToast('&#x2705; Data project dimuat dari GSheet', 'ok');
@@ -1766,6 +1789,8 @@ function loadLatestProjectData(smName, projectName){
   lockSPKDates();
   if(selWeek === 1){ s('periodeStart',''); s('periodeEnd',''); autoFillPeriode(); }
   if(d.targetOpening){ s('targetOpening',d.targetOpening); updateCountdown(); }
+  if(d.aktualSpk){ s('aktualSpk',d.aktualSpk); }   // [v4-53]
+  if(d.whyDelaySpk){ s('whyDelaySpk',d.whyDelaySpk); }   // [v4-54]
   if(d.brand && !selBrand){ selBrand=d.brand; renderBrandGrid(); }
   if(d.tipeProject){
     selTipeProject=d.tipeProject;
@@ -1859,6 +1884,8 @@ function autoLoadSMData(smName){
   lockSPKDates();
   if(selWeek === 1){ s('periodeStart',''); s('periodeEnd',''); autoFillPeriode(); }
   if(latest.targetOpening){ s('targetOpening',latest.targetOpening); updateCountdown(); }
+  if(latest.aktualSpk){ s('aktualSpk',latest.aktualSpk); }   // [v4-53]
+  if(latest.whyDelaySpk){ s('whyDelaySpk',latest.whyDelaySpk); }   // [v4-54]
   if(latest.brand && !selBrand){ selBrand=latest.brand; renderBrandGrid(); }
 
   // Banner sekarang ditangani oleh handleProjectSel via populateProjectDropdown
@@ -1880,7 +1907,7 @@ function showAutoLoadBanner(project, sm, total){
 }
 
 function clearAutoLoad(){
-  ['namaProject','kontraktor','spkStart','spkEnd','targetOpening'].forEach(function(k){s(k,'');});
+  ['namaProject','kontraktor','spkStart','spkEnd','targetOpening','aktualSpk','whyDelaySpk'].forEach(function(k){s(k,'');});
   var kSel=document.getElementById('kontraktorSel');
   if(kSel) kSel.value='';
   var kMan=document.getElementById('kontraktorManual');
@@ -1939,6 +1966,55 @@ function clearAktualOpening(){
 function _updateAoReminder(){
   var box=document.getElementById('ao-reminder'); if(!box) return;
   box.style.display = (currentOverallPct>=100 && !g('aktualOpening')) ? 'block' : 'none';
+  var b2=document.getElementById('aspk-reminder');   // [v4-53]
+  if(b2) b2.style.display = (_perluAktualSpk() && !g('aktualSpk')) ? 'block' : 'none';
+  var hint=document.getElementById('wd-hint');   // [v4-54]
+  if(hint){
+    var dl=_delaySpkDays();
+    if(dl>0 && !g('whyDelaySpk').trim()){
+      hint.style.display='block';
+      hint.innerHTML='⏰ Aktual SPK terlambat <b>'+dl+' hari</b> dari SPK Selesai ('+g('spkEnd')+') — isi <b>Why Delay SPK</b>.';
+    } else { hint.style.display='none'; }
+  }
+}
+// [v4-54] selisih hari Aktual SPK terhadap SPK Selesai (>0 = terlambat)
+function _delaySpkDays(){
+  var a=g('aktualSpk'), e=g('spkEnd');
+  if(!a || !e) return 0;
+  var ad=new Date(a); ad.setHours(0,0,0,0);
+  var ed=new Date(e); ed.setHours(0,0,0,0);
+  return Math.round((ad-ed)/86400000);
+}
+// [v4-53] Aktual SPK: perlu diisi kalau progress 100% atau item "Serah Terima ke Ops" sudah Sudah (bukan Bongkaran Bare)
+function _perluAktualSpk(){
+  if(selTipeProject==='Bongkaran Bare') return false;
+  var ht = false;
+  try{ ht = (itemStatus['f5_ht']==='pass') || (itemStatus['tu_ht']==='pass'); }catch(e){}
+  return currentOverallPct>=100 || ht;
+}
+function clearAktualSpk(){
+  var el=document.getElementById('aktualSpk'); if(!el) return;
+  el.value='';
+  autoSave(); _updateAoReminder();
+  _showToast('Aktual SPK dikosongkan','ok');
+}
+function validateAktualSpk(){
+  var inp=document.getElementById('aktualSpk');
+  if(!inp || !inp.value) return;
+  var val=new Date(inp.value); val.setHours(0,0,0,0);
+  var today=new Date(); today.setHours(0,0,0,0);
+  if(val>today){
+    alert('⚠️ Tanggal Aktual SPK tidak boleh lebih dari hari ini.\n\nIsi saat pekerjaan benar-benar sudah selesai / diserahterimakan ke Ops.');
+    inp.value=''; return;
+  }
+  var st=g('spkStart');
+  if(st){
+    var sd=new Date(st); sd.setHours(0,0,0,0);
+    if(val<sd){
+      alert('⚠️ Tanggal Aktual SPK tidak boleh sebelum SPK Mulai ('+st+').');
+      inp.value='';
+    }
+  }
 }
 (function(){
   var _uo = updateOverall;
@@ -3203,6 +3279,13 @@ function submitLaporan(){
       return;
     }
   }
+  // [v4-53] Aktual SPK: tidak boleh tanggal depan / sebelum SPK Mulai
+  if(g('aktualSpk')){
+    var asVal=new Date(g('aktualSpk')); asVal.setHours(0,0,0,0);
+    var todayAs=new Date(); todayAs.setHours(0,0,0,0);
+    if(asVal>todayAs){ alert('⚠️ Tanggal Aktual SPK ('+g('aktualSpk')+') belum terjadi (di masa depan). Kosongkan dulu atau perbaiki sebelum submit.'); return; }
+    if(g('spkStart')){ var ssV=new Date(g('spkStart')); ssV.setHours(0,0,0,0); if(asVal<ssV){ alert('⚠️ Tanggal Aktual SPK ('+g('aktualSpk')+') sebelum SPK Mulai ('+g('spkStart')+'). Perbaiki dulu sebelum submit.'); return; } }
+  }
   if(!g('periodeStart').trim())errors.push('Periode Laporan Mulai (Tab 1)');
   if(!g('targetOpening').trim())errors.push('Tanggal Opening/BAST (Tab 1)');
   if(errors.length){
@@ -3247,6 +3330,23 @@ function submitLaporan(){
       return;
     }
   }
+  // [v4-53] Serah Terima ke Ops sudah / progress 100% tetapi Aktual SPK kosong → jangan terlewat
+  if((total>=100 || _perluAktualSpk()) && selTipeProject!=='Bongkaran Bare' && !g('aktualSpk')){
+    if(confirm('🛠️ Pekerjaan sudah selesai / diserahterimakan ke Ops, tetapi Tanggal Aktual SPK BELUM diisi.\n\nTanggal ini dipakai otomatis di laporan Post Opening.\n\nOK = kembali isi Aktual SPK sekarang\nBatal = tetap submit tanpa Aktual SPK')){
+      goTab(5); _updateAoReminder();
+      var _as=document.getElementById('aktualSpk'); if(_as){ try{_as.scrollIntoView({behavior:'smooth',block:'center'});_as.focus();}catch(e){} }
+      return;
+    }
+  }
+  // [v4-54] SPK selesai lewat dari rencana tetapi alasan keterlambatan kosong
+  var _dlSpk=_delaySpkDays();
+  if(_dlSpk>0 && selTipeProject!=='Bongkaran Bare' && !g('whyDelaySpk').trim()){
+    if(confirm('⏰ Aktual SPK terlambat '+_dlSpk+' hari dari SPK Selesai ('+g('spkEnd')+'), tetapi Why Delay SPK BELUM diisi.\n\nAlasan ini dipakai otomatis di laporan Post Opening.\n\nOK = kembali isi Why Delay SPK sekarang\nBatal = tetap submit tanpa alasan')){
+      goTab(5); _updateAoReminder();
+      var _wd=document.getElementById('whyDelaySpk'); if(_wd){ try{_wd.scrollIntoView({behavior:'smooth',block:'center'});_wd.focus();}catch(e){} }
+      return;
+    }
+  }
   var dev   = Math.round((total-getEffectiveTarget())*10)/10;
   var _spkEndS=g('spkEnd'), _daysSpk=null;
   if(_spkEndS){var _se=new Date(_spkEndS);_se.setHours(0,0,0,0);var _td=new Date();_td.setHours(0,0,0,0);_daysSpk=Math.ceil((_se-_td)/86400000);}
@@ -3266,6 +3366,8 @@ function submitLaporan(){
     mingguKe     :selWeek,
     periodeStart :g('periodeStart'), periodeEnd:g('periodeEnd'),
     targetOpening:g('targetOpening'), aktualOpening:g('aktualOpening'),
+    aktualSpk    :g('aktualSpk'),   // [v4-53]
+    whyDelaySpk  :g('whyDelaySpk').trim().replace(/\s*\n\s*/g,'; '),   // [v4-54]
     etaMBO1      :g('etaMBO1'), etaMBO2:g('etaMBO2'),
     target       :getEffectiveTarget(), aktual:total, deviasi:dev, status:statusVal,
     carryOver    :coItems.filter(function(c){return _coText(c).trim();}).map(function(c){return (_coDone(c)?'[✓] ':'')+_coText(c);}).join('; '),
@@ -3614,6 +3716,8 @@ function pmLoadFromGAS(){
       if(d.spkEnd)        s('spkEnd',   d.spkEnd);
       if(d.targetOpening) s('targetOpening', d.targetOpening);
       s('aktualOpening', d.aktualOpening||''); // [v4-44]
+      s('aktualSpk', d.aktualSpk||'');          // [v4-53]
+      s('whyDelaySpk', d.whyDelaySpk||'');      // [v4-54]
       if(d.periodeStart)  s('periodeStart', d.periodeStart);
       if(d.periodeEnd)    s('periodeEnd', d.periodeEnd);
       if(d.kontraktor)    s('kontraktor', d.kontraktor);
@@ -3720,7 +3824,7 @@ function isInterkoneksiActive(){
   return optionalActive['gas'] || optionalActive['fss'];
 }
 function getState(){
-  return {brand:selBrand,week:selWeek,tipeProject:selTipeProject,pm:selPM,namaProject:g('namaProject'),namaSM:g('namaSM'),kontraktor:g('kontraktor'),spkStart:g('spkStart'),spkEnd:g('spkEnd'),targetOpening:g('targetOpening'),aktualOpening:g('aktualOpening'),periodeStart:g('periodeStart'),periodeEnd:g('periodeEnd'),prevProgress:prevProgress,overallPct:currentOverallPct,itemPct:itemPct,itemStatus:itemStatus,wpData:wpData,optionalActive:optionalActive,issueItems:issueItems,coItems:coItems,rencanaItems:rencanaItems,eskalasiVal:eskalasiVal,eskalasiDetail:g('eskalasiDetail')||'',etaMBO1:g('etaMBO1'),etaMBO2:g('etaMBO2'),critDates:critDates,checklistState:checklistState,extraFotoCount:extraFotoCount,fotoData:fotoData,savedAt:new Date().toISOString()};
+  return {brand:selBrand,week:selWeek,tipeProject:selTipeProject,pm:selPM,namaProject:g('namaProject'),namaSM:g('namaSM'),kontraktor:g('kontraktor'),spkStart:g('spkStart'),spkEnd:g('spkEnd'),targetOpening:g('targetOpening'),aktualOpening:g('aktualOpening'),aktualSpk:g('aktualSpk'),whyDelaySpk:g('whyDelaySpk'),periodeStart:g('periodeStart'),periodeEnd:g('periodeEnd'),prevProgress:prevProgress,overallPct:currentOverallPct,itemPct:itemPct,itemStatus:itemStatus,wpData:wpData,optionalActive:optionalActive,issueItems:issueItems,coItems:coItems,rencanaItems:rencanaItems,eskalasiVal:eskalasiVal,eskalasiDetail:g('eskalasiDetail')||'',etaMBO1:g('etaMBO1'),etaMBO2:g('etaMBO2'),critDates:critDates,checklistState:checklistState,extraFotoCount:extraFotoCount,fotoData:fotoData,savedAt:new Date().toISOString()};
 }
 function autoSave(){
   // Jangan simpan jika belum ada SM + project + minggu yang terkunci
@@ -3778,6 +3882,8 @@ function loadLocal(){
     if(data.week) selWeek=data.week;
     ['namaProject','spkStart','spkEnd','targetOpening','aktualOpening'].forEach(function(k){if(data[k]) s(k,data[k]);});
     s('aktualOpening', data.aktualOpening||''); // [v4-44]
+    s('aktualSpk', data.aktualSpk||'');          // [v4-53]
+    s('whyDelaySpk', data.whyDelaySpk||'');      // [v4-54]
     if(data.prevProgress!==undefined) prevProgress=data.prevProgress;
     setTimeout(function(){ try{ _syncPrevProgressFromServer(); }catch(e){} }, 400); // [v4-47]
     // Periode SELALU dihitung ulang berdasarkan tanggal hari ini saat app dibuka —
@@ -4279,7 +4385,7 @@ function _uploadViaIframeForm(blob, fileName, namaProject, mingguKe, namaSM, row
 
 
 // ── [v4-48] Jejak upload: versi form, log ke server (UploadLog), pesan gagal yang tidak pernah diam ──
-var SM_FORM_VERSION='v4-52';
+var SM_FORM_VERSION='v4-54';
 function _clientLog(stage, detail, p, w, sm){
   try{
     var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
