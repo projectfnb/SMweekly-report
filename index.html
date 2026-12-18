@@ -580,7 +580,7 @@ input[type=checkbox]{accent-color:var(--green)}
     <button class="btn btn-submit" id="btn-submit-laporan" onclick="submitLaporan()">
       Submit Laporan ke Google Sheets
     </button>
-    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-55</div>
+    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-56</div>
     <div id="weekly-submit-status" style="display:none;margin-top:8px;padding:8px 10px;border-radius:7px;font-size:10px;font-family:var(--mono)"></div>
   </div>
   <!-- [v4-14] URL GAS di-hardcode, card Konfigurasi disembunyikan -->
@@ -1080,6 +1080,7 @@ document.addEventListener('DOMContentLoaded', function(){
   lockSPKDates();
   renderWeekHistoryBar();
   autoFillPeriode(); // Auto-fill Periode Start/End saat load
+  try{ loadTeamFromGAS(); }catch(eT){}   // [v4-56] daftar PM & SM dari GSheet
   // [v4-43] Kunci date-picker Aktual Opening di level UI juga — tidak bisa pilih tanggal depan
   var aoInp=document.getElementById('aktualOpening');
   if(aoInp) aoInp.max = _todayDateStr();
@@ -1263,6 +1264,56 @@ var PM_SM_MAP = {
   'Dede Sulaiman': ['Agus Darmawan','Indratama','Satrijo Jatmiko','Zulfikar Purbaya']
 };
 var selPM = '';
+
+// ── [v4-56] DAFTAR PM & SM dari GSheet (tab Config_PM / Config_SM) lewat GAS action=getTeam ──
+// PM_SM_MAP di atas hanya CADANGAN kalau server/cache tidak tersedia. Tambah SM baru cukup di GSheet.
+var TEAM_LS_KEY = 'fnb_team_v1';
+function _teamApply(team){
+  if(!team || !team.pms || !team.pms.length) return;
+  var map = {};
+  team.pms.forEach(function(p){ map[p.nama] = []; });
+  (team.sms||[]).forEach(function(sm){
+    var pm = team.pms.filter(function(p){ return p.kode === sm.pm; })[0];
+    if(pm) map[pm.nama].push(sm.nama);
+  });
+  PM_SM_MAP = map;
+  // PM dropdown
+  var pmSel = document.getElementById('pmSel');
+  if(pmSel){
+    var curPM = pmSel.value || selPM || '';
+    pmSel.innerHTML = '<option value="">-- Pilih PM --</option>';
+    team.pms.forEach(function(p){ var o=document.createElement('option'); o.value=p.nama; o.textContent=p.nama; pmSel.appendChild(o); });
+    if(curPM && map[curPM]) pmSel.value = curPM;
+  }
+  // SM dropdown untuk PM yang sedang dipilih — pilihan SM sekarang dipertahankan (tidak direset)
+  var smSel = document.getElementById('namaSMSel');
+  var curPM2 = pmSel ? pmSel.value : '';
+  if(smSel && curPM2 && map[curPM2]){
+    var wasOther = (smSel.value === '__other__');
+    var curSM = (document.getElementById('namaSM')||{}).value || '';
+    smSel.innerHTML = '<option value="">-- Pilih SM --</option>';
+    map[curPM2].forEach(function(nm){ var o=document.createElement('option'); o.value=nm; o.textContent=nm; smSel.appendChild(o); });
+    if(curSM && map[curPM2].indexOf(curSM) < 0 && !wasOther){
+      var ox=document.createElement('option'); ox.value=curSM; ox.textContent=curSM; smSel.appendChild(ox);   // SM yang sedang aktif tidak boleh hilang dari pilihan
+    }
+    var oLain=document.createElement('option'); oLain.value='__other__'; oLain.textContent='Lainnya...'; smSel.appendChild(oLain);
+    smSel.disabled = false;
+    smSel.value = wasOther ? '__other__' : curSM;
+  }
+}
+function loadTeamFromGAS(){
+  try{ var c = JSON.parse(localStorage.getItem(TEAM_LS_KEY)||'null'); if(c) _teamApply(c); }catch(e){}   // cache lokal dulu (offline-safe)
+  var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
+  if(!url) return;
+  fetch(url+(url.indexOf('?')>=0?'&':'?')+'action=getTeam&_='+Date.now())
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(j && j.ok && j.pms && j.pms.length && j.sms){
+        try{ localStorage.setItem(TEAM_LS_KEY, JSON.stringify({pms:j.pms, sms:j.sms})); }catch(e){}
+        _teamApply(j);
+      }
+    }).catch(function(){ /* server tidak terjangkau → tetap pakai cache / cadangan */ });
+}
 
 function handlePMSel(sel){
   selPM = sel.value;
@@ -4386,7 +4437,7 @@ function _uploadViaIframeForm(blob, fileName, namaProject, mingguKe, namaSM, row
 
 
 // ── [v4-48] Jejak upload: versi form, log ke server (UploadLog), pesan gagal yang tidak pernah diam ──
-var SM_FORM_VERSION='v4-55';
+var SM_FORM_VERSION='v4-56';
 function _clientLog(stage, detail, p, w, sm){
   try{
     var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
