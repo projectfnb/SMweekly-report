@@ -580,7 +580,7 @@ input[type=checkbox]{accent-color:var(--green)}
     <button class="btn btn-submit" id="btn-submit-laporan" onclick="submitLaporan()">
       Submit Laporan ke Google Sheets
     </button>
-    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-56</div>
+    <div id="form-version" style="font-size:9px;color:var(--muted);text-align:right;margin-top:6px">Form SM v4-57</div>
     <div id="weekly-submit-status" style="display:none;margin-top:8px;padding:8px 10px;border-radius:7px;font-size:10px;font-family:var(--mono)"></div>
   </div>
   <!-- [v4-14] URL GAS di-hardcode, card Konfigurasi disembunyikan -->
@@ -2412,7 +2412,7 @@ function updateOverall(){
   var hProg=document.getElementById('hi-prog'), hTgt=document.getElementById('hi-target'), hDev=document.getElementById('hi-dev');
   if(hProg) hProg.textContent=total+'%';
   if(hTgt) hTgt.textContent=target+'%';
-  if(hDev){hDev.textContent=devStr; hDev.style.color=dev>=-5?'var(--green)':dev>=-17?'var(--yellow)':'var(--red)';}
+  if(hDev){hDev.textContent=devStr; hDev.style.color=dev>=-5?'var(--green)':dev>-25?'var(--yellow)':'var(--red)';}
   // ── HEALTH LOGIC (revised) ──
   var critApproval = issueItems.some(function(it){ return it.issue && (it.kategori==='Approval'||it.kategori==='Mall/Landlord'); });
   var prorate       = isProrateActive();
@@ -2456,19 +2456,19 @@ function updateOverall(){
     var spkMsg = daysToSpkHealth <= 0
       ? 'SPK sudah lewat '+Math.abs(daysToSpkHealth)+' hari — eskalasi PM segera'
       : 'SPK habis dalam '+daysToSpkHealth+' hari — akselerasi maksimal';
-    icon='🔴'; label='Critical — SPK Deadline'; sub=spkMsg;
-    bgColor='#2a0505'; borderColor='var(--red)';
+    icon='⚠️'; label='Perhatian — SPK Deadline'; sub=spkMsg;   // [v4-57] bukan "Critical": Critical Delay = deviasi ≤ -25%
+    bgColor='#2a1500'; borderColor='var(--yellow)';
 
   } else if (dev >= -5) {
     icon='✅'; label='On Track'; sub='Progress sesuai target';
     bgColor='#052a10'; borderColor='var(--green)';
 
-  } else if (dev >= -10) {
-    icon='⚠️'; label='Minor Delay'; sub='Deviasi ringan — perlu akselerasi';
+  } else if (dev > -25) {
+    icon='⚠️'; label='Minor Delay'; sub='Deviasi '+devStr+' — perlu akselerasi (Critical jika ≤ -25%)';
     bgColor='#2a1500'; borderColor='var(--yellow)';
 
   } else {
-    icon='🔴'; label='Critical Delay'; sub='Deviasi signifikan — intervensi PM diperlukan';
+    icon='🔴'; label='Critical Delay'; sub='Deviasi '+devStr+' (≤ -25%) — intervensi PM diperlukan';
     bgColor='#2a0505'; borderColor='var(--red)';
   }
 
@@ -2513,7 +2513,7 @@ function updateOverall(){
   }
   if (hDevEl) {
     hDevEl.textContent = devStr;
-    hDevEl.style.color = dev >= -5 ? 'var(--green)' : dev >= -10 ? 'var(--yellow)' : 'var(--red)';
+    hDevEl.style.color = dev >= -5 ? 'var(--green)' : dev > -25 ? 'var(--yellow)' : 'var(--red)';
   }
 
   // Prorate note — tampilkan/sembunyikan di bawah health banner
@@ -2942,19 +2942,21 @@ function generateSummary(){
     status='Selesai'; // [v4-44] progress 100% = Selesai (bukan On Track)
   } else if(week===1 && dev>=-10){
     status='Early Stage / Mobilisasi';
-  } else if(spkCritical){
-    status='Critical Delay';
-    statusReason = daysToSpkEnd<=0
-      ? 'SPK sudah lewat '+Math.abs(daysToSpkEnd)+' hari, progress belum 100%'
-      : 'SPK habis H-'+daysToSpkEnd+', progress belum 100% (bukan berarti tren mingguan turun)';
   } else if(dev>=-5){
     status='On Track';
-  } else if(dev>=-10){
+  } else if(dev>-25){
     status='Minor Delay';
-    statusReason = 'Deviasi ringan dari target';
+    statusReason = 'Deviasi '+devStr+' dari target';
   } else {
     status='Critical Delay';
-    statusReason = 'Deviasi signifikan dari target';
+    statusReason = 'Deviasi '+devStr+' (batas kritis -25%)';
+  }
+  // [v4-57] SPK mepet hanya jadi catatan, tidak mengubah status (Critical Delay = deviasi ≤ -25%)
+  if(spkCritical){
+    var _spkNote = daysToSpkEnd<=0
+      ? 'SPK sudah lewat '+Math.abs(daysToSpkEnd)+' hari, progress belum 100%'
+      : 'SPK habis H-'+daysToSpkEnd+', progress belum 100%';
+    statusReason = statusReason ? (statusReason+' · '+_spkNote) : _spkNote;
   }
 
   // Testing status
@@ -3403,7 +3405,7 @@ function submitLaporan(){
   var _spkEndS=g('spkEnd'), _daysSpk=null;
   if(_spkEndS){var _se=new Date(_spkEndS);_se.setHours(0,0,0,0);var _td=new Date();_td.setHours(0,0,0,0);_daysSpk=Math.ceil((_se-_td)/86400000);}
   var _spkCrit=(_daysSpk!==null)&&(_daysSpk<=3)&&(total<100);
-  var statusVal = total>=100?'Selesai':selWeek===1&&dev>=-10?'Early Stage':_spkCrit?'Critical Delay':dev>=-5?'On Track':dev>=-10?'Minor Delay':'Critical Delay';
+  var statusVal = total>=100?'Selesai':selWeek===1&&dev>=-10?'Early Stage':dev>=-5?'On Track':dev>-25?'Minor Delay':'Critical Delay';   // [v4-57] Critical = deviasi ≤ -25%
   var kendalaList = issueItems.filter(function(it){return it.issue&&it.issue.trim();});
 
   var payload={
@@ -4437,7 +4439,7 @@ function _uploadViaIframeForm(blob, fileName, namaProject, mingguKe, namaSM, row
 
 
 // ── [v4-48] Jejak upload: versi form, log ke server (UploadLog), pesan gagal yang tidak pernah diam ──
-var SM_FORM_VERSION='v4-56';
+var SM_FORM_VERSION='v4-57';
 function _clientLog(stage, detail, p, w, sm){
   try{
     var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
@@ -4541,8 +4543,8 @@ function _buildPPTCore(){
   var target=getEffectiveTarget();
   var dev=Math.round((total-target)*10)/10;
   var devStr=(dev>=0?'+':'')+dev+'%';
-  var statusTxt=total>=100?'SELESAI':dev>=-5?'ON TRACK':dev>=-10?'MINOR DELAY':'CRITICAL DELAY';
-  var SC=dev>=-5?'22C55E':dev>=-10?'F59E0B':'EF4444';
+  var statusTxt=total>=100?'SELESAI':dev>=-5?'ON TRACK':dev>-25?'MINOR DELAY':'CRITICAL DELAY';
+  var SC=dev>=-5?'22C55E':dev>-25?'F59E0B':'EF4444';
   var delta=Math.round((total-(prevProgress||0))*10)/10;
   var issueList=issueItems.filter(function(it){return it.issue&&it.issue.trim();});
   var rencanaList=rencanaItems.filter(function(r){return r.trim();});
