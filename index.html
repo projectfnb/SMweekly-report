@@ -4,6 +4,22 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
 <title>SM Weekly Report — FnB</title>
+<script>
+// Sisipkan sesi login FBI Project One ke setiap kiriman ke server
+(function(){
+  var asli = window.fetch;
+  window.fetch = function(u, o){
+    if(o && o.method === 'POST' && typeof o.body === 'string' && String(u).indexOf('script.google.com/macros/') >= 0){
+      try{
+        var b = JSON.parse(o.body);
+        b.token = JSON.parse(sessionStorage.getItem('hub')).token;
+        o = Object.assign({}, o, { body: JSON.stringify(b) });
+      }catch(e){}
+    }
+    return asli.call(this, u, o);
+  };
+})();
+</script>
 <script>document.title='SM Weekly Report — FnB '+new Date().getFullYear();</script>
 <style>
 :root{
