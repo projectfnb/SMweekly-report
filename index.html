@@ -5874,8 +5874,9 @@ function toggleTheme(){
   function info(){
     var a = tgl(g('spkStart')), b = tgl(g('spkEnd'));
     if(!a || !b || b < a) return null;
-    var s1 = senin(a), hariIni = new Date(); hariIni.setHours(0,0,0,0);
-    return { mulai:a, selesai:b, s1:s1, hariIni:hariIni, jumlah:selisih(senin(b), s1) / 7 + 1, wajib:Math.max(selisih(senin(hariIni), s1) / 7, 0) };
+    // SPK mulai Sabtu/Minggu: harinya digabung ke Minggu 1 (minggu berikutnya)
+    var s1 = plus(senin(a), a.getDay() % 6 === 0 ? 7 : 0), hariIni = new Date(); hariIni.setHours(0,0,0,0);
+    return { mulai:a, selesai:b, s1:s1, hariIni:hariIni, jumlah:Math.max(selisih(senin(b), s1) / 7 + 1, 1), wajib:Math.max(selisih(senin(hariIni), s1) / 7, 0) };
   }
   function periode(x, w){
     var awal = w === 1 ? x.mulai : plus(x.s1, (w - 1) * 7), akhir = plus(x.s1, (w - 1) * 7 + 6);
@@ -5903,6 +5904,15 @@ function toggleTheme(){
   };
   setWeekManual = function(v){ asli.manual(v); if(info()){ autoFillPeriode(); papan(); } };
 
+  // Draft minggu yang belum terjadi (sisa hitungan lama, mis. W5) tidak ditampilkan; datanya tidak dihapus
+  var riwayat = renderWeekHistoryBar;
+  renderWeekHistoryBar = function(){
+    riwayat();
+    var x = info(), bar = document.getElementById('week-history-bar'); if(!x || !bar) return;
+    [].slice.call(bar.children).forEach(function(b){ if(+b.textContent.match(/W(\d+)/)[1] > x.wajib + 1) bar.removeChild(b); });
+    if(!bar.children.length) document.getElementById('week-history-wrap').style.display = 'none';
+  };
+
   function papan(){
     var grid = document.getElementById('week-grid'); if(!grid) return;
     var el = document.getElementById('info-wajib');
@@ -5929,7 +5939,7 @@ function toggleTheme(){
   var sibuk = false, jeda;
   function segarkan(){
     if(!selBrand) return;
-    renderWeekGrid(); papan(); updateOverall();
+    renderWeekGrid(); papan(); updateOverall(); renderWeekHistoryBar();
     clearTimeout(jeda);
     jeda = setTimeout(function(){
       var x = info();
