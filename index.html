@@ -5880,7 +5880,6 @@ function toggleTheme(){
   }
   function periode(x, w){
     var awal = w === 1 ? x.mulai : plus(x.s1, (w - 1) * 7), akhir = plus(x.s1, (w - 1) * 7 + 6);
-    if(w === x.jumlah) akhir = x.selesai;
     return { awal:awal, akhir:akhir };
   }
   // Rencana progres minggu ke-w: posisi akhir minggu itu terhadap SPK mulai–selesai
@@ -5965,6 +5964,44 @@ function toggleTheme(){
     }
     b.style.display = waktu && !_isEditModeSubmit && +senin(new Date(waktu)) === +senin(new Date()) ? 'block' : 'none';
   };
+})();
+</script>
+<style>
+[data-theme="light"] .countdown-banner.urgent{background:#fdecea;border-color:#ef4444}
+[data-theme="light"] .week-btn.active{background:#fff4d6;border-width:2px}
+[data-theme="light"] .tes-btn.fail-on,[data-theme="light"] .opt-btn.no,[data-theme="light"] .pf-status-btn.belum.active,[data-theme="light"] .pf-toggle-btn.ya.active,[data-theme="light"] .crit-badge.over{background:#fdecea}
+[data-theme="light"] .ms-btn.belum,[data-theme="light"] .pf-status-btn.proses.active,[data-theme="light"] .crit-badge.warn{background:#fff4d6}
+[data-theme="light"] .pf-status-btn.done.active,[data-theme="light"] .pf-toggle-btn.tidak.active,[data-theme="light"] .crit-badge.ok{background:#e8f5e9}
+[data-theme="light"] .pf-status-btn.neutral.active,[data-theme="light"] .crit-badge.done{background:#F1EDFF}
+.otomatis{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);color:var(--text);font-weight:700;font-size:13px}
+</style>
+<script>
+(function(){
+  // Tipe project & kontraktor yang sudah ada datanya tampil sebagai teks, tanpa dropdown
+  function otomatis(idPilih, kunci, idNilai){
+    var sel = document.getElementById(idPilih); if(!sel) return;
+    var data = _gasProjectCache[g('namaProject')], nilai = g(idNilai);
+    var teks = document.getElementById(idPilih + '-teks');
+    var pakai = !!(data && data[kunci] && nilai);
+    if(!teks){ teks = document.createElement('div'); teks.id = idPilih + '-teks'; teks.className = 'otomatis'; sel.parentNode.insertBefore(teks, sel); }
+    teks.textContent = nilai; teks.style.display = pakai ? 'block' : 'none';
+    sel.style.display = pakai ? 'none' : '';
+    if(pakai && idPilih === 'kontraktorSel') document.getElementById('kontraktorManual').style.display = 'none';
+  }
+  // Tema terang: latar gelap yang ditulis langsung di elemen diganti warna muda supaya terbaca
+  function terangkan(){
+    [].forEach.call(document.querySelectorAll('[style*="background"]'), function(e){
+      if(!e.closest('[data-theme="light"]')) return;
+      var m = e.style.backgroundColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/); if(!m) return;
+      var r = +m[1], gr = +m[2], b = +m[3]; if(Math.max(r, gr, b) > 60) return;
+      e.style.backgroundColor = r > gr && r > b ? (gr > r / 3 ? '#fff4d6' : '#fdecea') : gr > r && gr > b ? '#e8f5e9' : '#F1EDFF';
+    });
+  }
+  setInterval(function(){
+    otomatis('tipeProjectSel', 'tipeProject', 'tipeProjectSel');
+    otomatis('kontraktorSel', 'kontraktor', 'kontraktor');
+    terangkan();
+  }, 400);
 })();
 </script>
 </body>
