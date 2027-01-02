@@ -5862,5 +5862,100 @@ function toggleTheme(){
 }
 
 </script>
+<script>
+// ══ Aturan minggu laporan: submit tiap Senin, minggu Senin–Minggu dihitung dari SPK ══
+(function(){
+  var HARI = 86400000;
+  function tgl(s){ var a = String(s || '').split('-'); return a.length === 3 ? new Date(+a[0], a[1] - 1, +a[2]) : null; }
+  function senin(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7); }
+  function plus(d, n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+  function selisih(a, b){ return Math.round((a - b) / HARI); }
+  function pendek(d){ return d.toLocaleDateString('id-ID', { day:'numeric', month:'short' }); }
+  function info(){
+    var a = tgl(g('spkStart')), b = tgl(g('spkEnd'));
+    if(!a || !b || b < a) return null;
+    var s1 = senin(a), hariIni = new Date(); hariIni.setHours(0,0,0,0);
+    return { mulai:a, selesai:b, s1:s1, hariIni:hariIni, jumlah:selisih(senin(b), s1) / 7 + 1, wajib:Math.max(selisih(senin(hariIni), s1) / 7, 0) };
+  }
+  function periode(x, w){
+    var awal = w === 1 ? x.mulai : plus(x.s1, (w - 1) * 7), akhir = plus(x.s1, (w - 1) * 7 + 6);
+    if(w === x.jumlah) akhir = x.selesai;
+    return { awal:awal, akhir:akhir };
+  }
+  // Rencana progres minggu ke-w: posisi akhir minggu itu terhadap SPK mulai–selesai
+  function rencana(x, w){
+    var t = (selisih(periode(x, w).akhir, x.mulai) + 1) / (selisih(x.selesai, x.mulai) + 1);
+    return w >= x.jumlah ? 100 : Math.round(sCurveY(t) * 1000) / 10;
+  }
+
+  var asli = { maks:getMaxWeeks, target:getTargetForWeekNumber, efektif:getEffectiveTarget, periode:autoFillPeriode, kunci:lockSPKDates, manual:setWeekManual, ui:_updateSubmitLockUI };
+  getMaxWeeks = function(){ var x = info(); return x ? x.jumlah : asli.maks(); };
+  getTargetForWeekNumber = function(w){ var x = info(); return x ? rencana(x, w) : asli.target(w); };
+  getProrateTarget = function(){ return getTargetForWeekNumber(selWeek || 1); };
+  getEffectiveTarget = function(){ var x = info(); return x ? rencana(x, selWeek || 1) : asli.efektif(); };
+  autoFillPeriode = function(){
+    var x = info();
+    if(!x) return asli.periode();
+    if(!selWeek){ s('periodeStart',''); s('periodeEnd',''); updatePeriodeDisplay(); return; }
+    var p = periode(x, selWeek);
+    s('periodeStart', fmtLocalDate(p.awal)); s('periodeEnd', fmtLocalDate(p.akhir));
+    updatePeriodeDisplay(); lockPeriodeDates();
+  };
+  setWeekManual = function(v){ asli.manual(v); if(info()){ autoFillPeriode(); papan(); } };
+
+  function papan(){
+    var grid = document.getElementById('week-grid'); if(!grid) return;
+    var el = document.getElementById('info-wajib');
+    if(!el){
+      el = document.createElement('div'); el.id = 'info-wajib';
+      el.style.cssText = 'margin-bottom:8px;padding:9px 11px;border-radius:8px;border:1.5px solid var(--accent);font-size:12px;line-height:1.55';
+      grid.parentNode.insertBefore(el, grid);
+    }
+    var x = info(); el.style.display = x && selBrand ? 'block' : 'none';
+    if(!x) return;
+    var baris = [];
+    if(!x.wajib) baris.push('<b>Minggu 1</b> dilaporkan hari <b>Senin, ' + pendek(plus(x.s1, 7)) + '</b>.');
+    else {
+      var w = x.wajib, senIni = senin(x.hariIni), p = w <= x.jumlah ? periode(x, w) : { awal:plus(x.s1, (w - 1) * 7), akhir:plus(x.s1, (w - 1) * 7 + 6) };
+      baris.push('📌 Laporan minggu ini: <b>Minggu ' + w + ' (' + pendek(p.awal) + ' – ' + pendek(p.akhir) + ')</b>');
+      baris.push(x.hariIni.getDay() === 1 ? 'Submit <b>hari ini</b> (Senin).' : 'Jadwal submit Senin, ' + pendek(senIni) + '. Kalau baru dikirim sekarang, tercatat <b>Terlambat</b>.');
+      baris.push('Bisa diperbaiki sampai Minggu, ' + pendek(plus(senIni, 6)) + ' pukul 23.59.');
+      if(selWeek && selWeek !== w) baris.push('⚠️ Anda sedang memilih <b>Minggu ' + selWeek + '</b>.');
+    }
+    el.innerHTML = baris.join('<br>');
+  }
+
+  // Digambar ulang setiap tanggal SPK berubah (dulu tombol minggu tertinggal di 5 minggu)
+  var sibuk = false, jeda;
+  function segarkan(){
+    if(!selBrand) return;
+    renderWeekGrid(); papan(); updateOverall();
+    clearTimeout(jeda);
+    jeda = setTimeout(function(){
+      var x = info();
+      if(x && x.wajib && x.wajib <= x.jumlah && !selWeek && g('namaProject').trim()) setWeek(x.wajib);
+      else if(x){ autoFillPeriode(); papan(); }
+    }, 700);
+  }
+  lockSPKDates = function(){ asli.kunci(); if(!sibuk){ sibuk = true; try{ segarkan(); } finally{ sibuk = false; } } };
+  ['spkStart','spkEnd'].forEach(function(id){ document.getElementById(id).addEventListener('change', segarkan); });
+
+  // Tombol perbaiki: hanya selama minggu yang sama dengan waktu submit
+  _updateSubmitLockUI = function(){
+    asli.ui(); papan();
+    var bar = document.getElementById('submit-lock-bar'); if(!bar) return;
+    var k = _getSubmitLockKey(), waktu = k && localStorage.getItem(k);
+    var b = document.getElementById('tombol-perbaiki');
+    if(!b){
+      b = document.createElement('button'); b.type = 'button'; b.id = 'tombol-perbaiki'; b.className = 'btn';
+      b.textContent = '✏️ Perbaiki laporan ini';
+      b.style.cssText = 'margin-top:8px;width:100%;background:var(--surface2);border:1px solid var(--accent);color:var(--text)';
+      b.onclick = function(){ _isEditModeSubmit = true; _updateSubmitLockUI(); };
+      bar.appendChild(b);
+    }
+    b.style.display = waktu && !_isEditModeSubmit && +senin(new Date(waktu)) === +senin(new Date()) ? 'block' : 'none';
+  };
+})();
+</script>
 </body>
 </html>
