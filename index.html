@@ -1317,7 +1317,38 @@ function _teamApply(team){
     smSel.value = wasOther ? '__other__' : curSM;
   }
 }
+// Daftar kontraktor dari tab Config_Kontraktor (token ditambahkan otomatis saat POST)
+// Nama panjang di laporan lama diubah ke singkatan; nama yang belum terdaftar tetap ditampilkan
+var KTR_SINGKAT = {};
+function kontrPastikan(nama){
+  var k=document.getElementById('kontraktorSel'); if(!k || !nama) return nama;
+  var pakai=KTR_SINGKAT[nama.trim().toLowerCase()] || nama;
+  var h=document.getElementById('kontraktor'); if(h && h.value===nama) h.value=pakai;
+  for(var i=0;i<k.options.length;i++){ if(k.options[i].value===pakai) return pakai; }
+  k.insertBefore(new Option(pakai,pakai), k.querySelector('option[value="__other__"]'));
+  return pakai;
+}
+function loadKontraktorFromGAS(){
+  var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
+  if(!url) return;
+  fetch(url,{method:'POST',body:JSON.stringify({action:'me',master:{op:'daftar'}})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      var k=document.getElementById('kontraktorSel');
+      if(!k || !j || !j.ok || !j.kontraktors || !j.kontraktors.length) return;
+      var dipilih=(document.getElementById('kontraktor')||{}).value||'';
+      k.innerHTML='';
+      k.add(new Option('-- Pilih --',''));
+      KTR_SINGKAT={};
+      j.kontraktors.forEach(function(c){
+        var v=c.singkat || c.nama; KTR_SINGKAT[c.nama.toLowerCase()]=v; k.add(new Option(v,v));
+      });
+      k.value=kontrPastikan(dipilih);
+      var m=document.getElementById('kontraktorManual'); if(m) m.style.display='none';
+    }).catch(function(){ /* tetap pakai daftar cadangan */ });
+}
 function loadTeamFromGAS(){
+  loadKontraktorFromGAS();
   try{ var c = JSON.parse(localStorage.getItem(TEAM_LS_KEY)||'null'); if(c) _teamApply(c); }catch(e){}   // cache lokal dulu (offline-safe)
   var url=(document.getElementById('sheets-url')||{}).value||localStorage.getItem('sheets_url')||'';
   if(!url) return;
@@ -1701,6 +1732,7 @@ function _autoFillFromGAS(data){
   // Kontraktor
   if(data.kontraktor){
     s('kontraktor', data.kontraktor);
+    data.kontraktor=kontrPastikan(data.kontraktor);
     var kSel = document.getElementById('kontraktorSel');
     if(kSel){
       var kFound = false;
@@ -1837,6 +1869,7 @@ function loadLatestProjectData(smName, projectName){
   var d = latest.data;
   if(d.kontraktor){
     document.getElementById('kontraktor').value = d.kontraktor;
+    d.kontraktor=kontrPastikan(d.kontraktor);
     var kSel=document.getElementById('kontraktorSel');
     if(kSel){
       var kFound=false;
@@ -1930,6 +1963,7 @@ function autoLoadSMData(smName){
   // namaProject tidak di-prefill — SM harus pilih dari dropdown project
   if(latest.kontraktor){
     s('kontraktor',latest.kontraktor);
+    latest.kontraktor=kontrPastikan(latest.kontraktor);
     var kSel=document.getElementById('kontraktorSel');
     if(kSel){
       var kFound2=false;
@@ -4002,6 +4036,7 @@ function loadLocal(){
     if(data.kontraktor){
       s('kontraktor',data.kontraktor);
       // Sync kontraktor dropdown visual
+      data.kontraktor=kontrPastikan(data.kontraktor);
       var kSel2=document.getElementById('kontraktorSel');
       var k=document.getElementById('kontraktorManual');
       if(kSel2){
